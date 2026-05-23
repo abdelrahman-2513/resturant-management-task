@@ -1,0 +1,47 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: restaurant-mongodb-dev
+    restart: unless-stopped
+    command: ['mongod', '--quiet']
+    ports:
+      - '${MONGODB_PORT:-27017}:27017'
+    volumes:
+      - mongodb_data_dev:/data/db
+    networks:
+      - restaurant-network-dev
+    healthcheck:
+      test: ['CMD', 'mongosh', '--eval', "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: restaurant-backend-dev
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      MONGODB_URI: mongodb://mongodb:27017/restaurant_management
+    ports:
+      - '${PORT:-3000}:3000'
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/dist
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - restaurant-network-dev
+
+volumes:
+  mongodb_data_dev:
+
+networks:
+  restaurant-network-dev:
+    driver: bridge
